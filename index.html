@@ -1,0 +1,786 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OpenPGP.js 加密工具</title>
+<script src="/myPGPweb/openpgp.min.js"></script>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #0f1117;
+    --surface: #1a1d28;
+    --surface-2: #222632;
+    --border: #2e3346;
+    --accent: #6c63ff;
+    --accent-hover: #5a52e0;
+    --accent-glow: rgba(108, 99, 255, .25);
+    --green: #34d399;
+    --green-hover: #2cb883;
+    --green-glow: rgba(52, 211, 153, .2);
+    --yellow: #fbbf24;
+    --yellow-glow: rgba(251,191,36,.15);
+    --red: #f87171;
+    --text: #e2e8f0;
+    --text-dim: #94a3b8;
+    --label: #cbd5e1;
+    --radius: 10px;
+    --radius-sm: 6px;
+  }
+
+  body {
+    font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Microsoft YaHei', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.6;
+    min-height: 100vh;
+  }
+
+  /* ---------- header ---------- */
+  .header {
+    text-align: center;
+    padding: 36px 20px 28px;
+    background: linear-gradient(135deg, #1a1d28 0%, #0f1117 100%);
+    border-bottom: 1px solid var(--border);
+  }
+  .header h1 { font-size: 1.8rem; font-weight: 700; margin-bottom: 4px; }
+  .header h1 .icon { color: var(--accent); }
+  .header p { color: var(--text-dim); font-size: .9rem; }
+
+  /* ---------- tabs ---------- */
+  .tabs {
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 28px 20px 64px;
+  }
+
+  .tab-nav {
+    display: flex;
+    gap: 4px;
+    list-style: none;
+    margin-bottom: 0;
+    border-bottom: 2px solid var(--border);
+    padding: 0 4px;
+  }
+  .tab-nav li {
+    padding: 12px 28px;
+    font-size: .95rem;
+    font-weight: 600;
+    color: var(--text-dim);
+    cursor: pointer;
+    border-bottom: 2px solid transparent;
+    margin-bottom: -2px;
+    transition: color .2s, border-color .2s;
+    user-select: none;
+  }
+  .tab-nav li:hover { color: var(--text); }
+  .tab-nav li.active {
+    color: var(--accent);
+    border-bottom-color: var(--accent);
+  }
+
+  .tab-panel { display: none; }
+  .tab-panel.active { display: block; }
+
+  /* ---------- card ---------- */
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 24px 24px 20px;
+    margin-top: 20px;
+  }
+
+  .card-title {
+    font-size: 1rem;
+    font-weight: 600;
+    margin-bottom: 16px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .card-title .badge {
+    width: 28px; height: 28px;
+    border-radius: 6px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: .9rem;
+    flex-shrink: 0;
+  }
+  .badge-key  { background: var(--accent-glow); color: var(--accent); }
+  .badge-lock { background: var(--yellow-glow); color: var(--yellow); }
+  .badge-unlock { background: var(--green-glow); color: var(--green); }
+  .badge-file-enc { background: rgba(96,165,250,.15); color: #60a5fa; }
+  .badge-file-dec { background: rgba(52,211,153,.15); color: var(--green); }
+
+  /* ---------- two-column layout ---------- */
+  .two-col {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 20px;
+    margin-top: 20px;
+  }
+  .two-col > .card { margin-top: 0; }
+
+  /* ---------- sub-tabs inside card ---------- */
+  .sub-tabs {
+    display: flex;
+    gap: 2px;
+    margin-bottom: 16px;
+    background: var(--surface-2);
+    border-radius: var(--radius-sm);
+    padding: 3px;
+  }
+  .sub-tabs button {
+    flex: 1;
+    padding: 7px 0;
+    font-size: .8rem;
+    font-weight: 600;
+    background: transparent;
+    color: var(--text-dim);
+    border: none;
+    border-radius: 4px;
+    cursor: pointer;
+    transition: background .15s, color .15s;
+  }
+  .sub-tabs button:hover { color: var(--text); }
+  .sub-tabs button.active { background: var(--accent); color: #fff; }
+  .sub-tabs-green button.active { background: var(--green); color: #0f1117; }
+
+  .sub-panel { display: none; }
+  .sub-panel.active { display: block; }
+
+  /* ---------- form elements ---------- */
+  .field { margin-bottom: 14px; }
+  .field:last-child { margin-bottom: 0; }
+  label {
+    display: block;
+    font-size: .78rem;
+    font-weight: 600;
+    color: var(--label);
+    letter-spacing: .03em;
+    margin-bottom: 5px;
+  }
+
+  textarea, input[type="password"], input[type="text"] {
+    width: 100%;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    color: var(--text);
+    font-family: 'Cascadia Code', 'Fira Code', 'Consolas', monospace;
+    font-size: .8rem;
+    padding: 10px 12px;
+    resize: vertical;
+    transition: border-color .2s, box-shadow .2s;
+    outline: none;
+  }
+  textarea:focus, input:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px var(--accent-glow);
+  }
+  textarea { min-height: 80px; }
+
+  .inline-row {
+    display: flex;
+    gap: 10px;
+    align-items: flex-end;
+  }
+  .inline-row .field { flex: 1; margin-bottom: 0; }
+
+  /* ---------- buttons ---------- */
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 9px 18px;
+    border: none;
+    border-radius: var(--radius-sm);
+    font-size: .82rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background .15s, box-shadow .15s, transform .1s;
+    white-space: nowrap;
+  }
+  .btn:active { transform: scale(.97); }
+  .btn:disabled { opacity: .5; cursor: not-allowed; }
+
+  .btn-primary { background: var(--accent); color: #fff; }
+  .btn-primary:hover:not(:disabled) { background: var(--accent-hover); box-shadow: 0 2px 12px var(--accent-glow); }
+
+  .btn-green { background: var(--green); color: #0f1117; }
+  .btn-green:hover:not(:disabled) { background: var(--green-hover); box-shadow: 0 2px 12px var(--green-glow); }
+
+  .btn-ghost { background: transparent; color: var(--text-dim); border: 1px solid var(--border); }
+  .btn-ghost:hover { background: var(--surface-2); color: var(--text); border-color: #3d4260; }
+
+  .btn-row { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+
+  /* ---------- drop zone ---------- */
+  .drop-zone {
+    border: 2px dashed var(--border);
+    border-radius: var(--radius);
+    padding: 24px 16px;
+    text-align: center;
+    cursor: pointer;
+    transition: border-color .2s, background .2s;
+    position: relative;
+    margin-bottom: 14px;
+  }
+  .drop-zone:hover { border-color: #3d4260; background: rgba(255,255,255,.02); }
+  .drop-zone.dragover { border-color: var(--accent); background: var(--accent-glow); }
+  .drop-zone-icon { font-size: 1.6rem; margin-bottom: 6px; opacity: .6; }
+  .drop-zone-text { color: var(--text-dim); font-size: .82rem; }
+  .drop-zone-text strong { color: var(--accent); }
+  .drop-zone input[type="file"] { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+
+  .file-info {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 8px 12px;
+    margin-bottom: 14px;
+    font-size: .82rem;
+  }
+  .file-info .file-icon { font-size: 1.1rem; }
+  .file-info .file-name { flex: 1; word-break: break-all; }
+  .file-info .file-size { color: var(--text-dim); font-size: .75rem; }
+  .file-info .file-remove {
+    background: none; border: none; color: var(--text-dim);
+    cursor: pointer; font-size: 1rem; padding: 0 4px; line-height: 1;
+  }
+  .file-info .file-remove:hover { color: var(--red); }
+
+  /* ---------- help list ---------- */
+  .help-list { display: flex; flex-direction: column; gap: 18px; }
+  .help-item { display: flex; gap: 14px; align-items: flex-start; }
+  .help-num {
+    width: 32px; height: 32px;
+    border-radius: 50%;
+    background: var(--accent-glow);
+    color: var(--accent);
+    font-weight: 700;
+    font-size: .9rem;
+    display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0;
+  }
+  .help-body { flex: 1; }
+  .help-title { font-weight: 600; font-size: .95rem; margin-bottom: 2px; }
+  .help-desc { color: var(--text-dim); font-size: .85rem; line-height: 1.6; }
+
+  /* ---------- notice ---------- */
+  .notice {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: rgba(251,191,36,.1);
+    border: 1px solid rgba(251,191,36,.35);
+    border-radius: var(--radius-sm);
+    padding: 10px 14px;
+    margin-bottom: 16px;
+    color: #fbbf24;
+    font-size: .82rem;
+    font-weight: 600;
+    line-height: 1.5;
+  }
+  .notice-icon { font-size: 1.1rem; flex-shrink: 0; }
+
+  /* ---------- toast ---------- */
+  .toast {
+    position: fixed;
+    bottom: 28px;
+    left: 50%;
+    transform: translateX(-50%) translateY(80px);
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 10px 24px;
+    border-radius: 30px;
+    font-size: .85rem;
+    font-weight: 500;
+    pointer-events: none;
+    opacity: 0;
+    transition: transform .3s, opacity .3s;
+    z-index: 999;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  .toast.error { border-color: var(--red); color: var(--red); }
+
+  /* ---------- responsive ---------- */
+  @media (max-width: 800px) {
+    .two-col { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 640px) {
+    .tabs { padding: 16px 10px 48px; }
+    .card { padding: 16px 14px 14px; }
+    .header h1 { font-size: 1.4rem; }
+    .tab-nav li { padding: 10px 16px; font-size: .85rem; }
+    .inline-row { flex-direction: column; }
+  }
+</style>
+<script>
+/* ===== helpers ===== */
+
+function showToast(msg, isError) {
+  let t = document.createElement('div');
+  t.className = 'toast' + (isError ? ' error' : '');
+  t.textContent = msg;
+  document.body.appendChild(t);
+  requestAnimationFrame(() => t.classList.add('show'));
+  setTimeout(() => {
+    t.classList.remove('show');
+    setTimeout(() => t.remove(), 300);
+  }, 2500);
+}
+
+function formatSize(bytes) {
+  if (bytes < 1024) return bytes + ' B';
+  if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+  return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
+}
+
+function downloadBlob(blob, filename) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = filename;
+  document.body.appendChild(a); a.click(); a.remove();
+  URL.revokeObjectURL(url);
+}
+
+function readFileAsUint8Array(file) {
+  return new Promise((resolve, reject) => {
+    const r = new FileReader();
+    r.onload = () => resolve(new Uint8Array(r.result));
+    r.onerror = () => reject(r.error);
+    r.readAsArrayBuffer(file);
+  });
+}
+
+/* ===== tabs ===== */
+
+function initTabs() {
+  document.querySelectorAll('.tab-nav').forEach(nav => {
+    nav.querySelectorAll('li').forEach(li => {
+      li.addEventListener('click', () => {
+        nav.querySelectorAll('li').forEach(l => l.classList.remove('active'));
+        li.classList.add('active');
+        const container = nav.parentElement;
+        container.querySelectorAll(':scope > .tab-panel').forEach(p => p.classList.remove('active'));
+        container.querySelector('#' + li.dataset.tab).classList.add('active');
+      });
+    });
+  });
+
+  document.querySelectorAll('.sub-tabs').forEach(nav => {
+    nav.querySelectorAll('button').forEach(btn => {
+      btn.addEventListener('click', () => {
+        nav.querySelectorAll('button').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        const card = nav.parentElement;
+        card.querySelectorAll(':scope > .sub-panel').forEach(p => p.classList.remove('active'));
+        card.querySelector('#' + btn.dataset.tab).classList.add('active');
+      });
+    });
+  });
+}
+
+/* ===== key & clipboard ===== */
+
+let encryptFileHandle = null;
+let decryptFileHandle = null;
+
+function clearTextarea() {
+  switch (event.target.id) {
+    case "btnClearPubKey2": document.getElementById("publicKey2").value = ""; break;
+    case "btnClearPgpMsg2": document.getElementById("pgpmsg2").value = ""; break;
+  }
+}
+
+function copyToClipboard() {
+  let text;
+  switch (event.target.id) {
+    case "btnCopyPubKey": text = document.getElementById("publicKey").value; break;
+    case "btnCopyPgpMsg": text = document.getElementById("encrypttext").value; break;
+  }
+  navigator.clipboard.writeText(text).then(() => showToast("已复制！")).catch(() => {
+    var t = document.createElement("textarea"); t.value = text;
+    document.body.appendChild(t); t.select(); t.setSelectionRange(0, 99999);
+    document.execCommand("copy"); document.body.removeChild(t); showToast("已复制！");
+  });
+}
+
+/* ===== key pair ===== */
+
+async function buildpair() {
+  try {
+    const { privateKey, publicKey } = await openpgp.generateKey({
+      type: 'ecc', curve: 'curve25519',
+      userIDs: [{ name: document.getElementById("keyName").value || 'Jon Smith', email: document.getElementById("keyEmail").value || 'jon@example.com' }],
+      passphrase: document.getElementById("passphrase").value,
+      format: 'armored'
+    });
+    document.getElementById('privateKey').value = privateKey;
+    document.getElementById('publicKey').value = publicKey;
+    showToast("密钥对已生成");
+  } catch (e) { showToast(e.message, true); }
+}
+
+/* ===== text encrypt / decrypt ===== */
+
+async function pgpencrypt() {
+  try {
+    const privateKeyArmored = document.getElementById("privateKey").value;
+    const passphrase = document.getElementById("passphrase").value;
+    const privateKey = await openpgp.decryptKey({
+      privateKey: await openpgp.readPrivateKey({ armoredKey: privateKeyArmored }), passphrase
+    });
+    const publicKeyArmored2 = document.getElementById("publicKey2").value;
+    const plaintext = document.getElementById("plaintext").value;
+    const publicKey = await openpgp.readKey({ armoredKey: publicKeyArmored2 });
+    const encrypted = await openpgp.encrypt({
+      message: await openpgp.createMessage({ text: plaintext }),
+      encryptionKeys: publicKey, signingKeys: privateKey
+    });
+    document.getElementById('encrypttext').value = encrypted;
+    showToast("消息已签名并加密");
+  } catch (e) { showToast(e.message, true); }
+}
+
+async function pgpdecrypt() {
+  try {
+    const publicKeyArmored2 = document.getElementById("publicKey2").value;
+    const publicKey2 = await openpgp.readKey({ armoredKey: publicKeyArmored2 });
+    const privateKeyArmored = document.getElementById("decPrivateKey").value;
+    const encrypted = document.getElementById("pgpmsg2").value;
+    const passphrase = document.getElementById("decPassphrase").value;
+    const privateKey = await openpgp.decryptKey({
+      privateKey: await openpgp.readPrivateKey({ armoredKey: privateKeyArmored }), passphrase
+    });
+    const message = await openpgp.readMessage({ armoredMessage: encrypted });
+    const { data: decrypted, signatures } = await openpgp.decrypt({
+      message, verificationKeys: publicKey2, decryptionKeys: privateKey
+    });
+    document.getElementById('decryptedtext').value = decrypted;
+    try { await signatures[0].verified; showToast("已解密 — 签名验证通过"); }
+    catch (e) { showToast("已解密 — 签名验证失败"); }
+  } catch (e) { showToast(e.message, true); }
+}
+
+/* ===== file encrypt / decrypt ===== */
+
+function renderFileInfo(containerId, file) {
+  const c = document.getElementById(containerId);
+  c.innerHTML = `<div class="file-info"><span class="file-icon">&#128196;</span><span class="file-name">${file.name}</span><span class="file-size">${formatSize(file.size)}</span><button class="file-remove" title="移除">&times;</button></div>`;
+  c.querySelector('.file-remove').addEventListener('click', () => {
+    c.innerHTML = '';
+    if (containerId === 'enc-file-info') encryptFileHandle = null;
+    else decryptFileHandle = null;
+  });
+}
+
+function setupDropZone(zoneId, inputId, onFile) {
+  const zone = document.getElementById(zoneId);
+  const input = document.getElementById(inputId);
+  ['dragenter','dragover'].forEach(e => zone.addEventListener(e, ev => { ev.preventDefault(); zone.classList.add('dragover'); }));
+  ['dragleave','drop'].forEach(e => zone.addEventListener(e, ev => { ev.preventDefault(); zone.classList.remove('dragover'); }));
+  zone.addEventListener('drop', e => { const f = e.dataTransfer.files[0]; if (f) onFile(f); });
+  input.addEventListener('change', () => { const f = input.files[0]; if (f) onFile(f); input.value = ''; });
+}
+
+async function encryptFile() {
+  try {
+    if (!encryptFileHandle) { showToast("请先拖入一个文件", true); return; }
+    const btn = document.getElementById('btnEncryptFile'); btn.disabled = true; btn.textContent = '加密中...';
+    const privateKey = await openpgp.decryptKey({
+      privateKey: await openpgp.readPrivateKey({ armoredKey: document.getElementById("privateKey").value }),
+      passphrase: document.getElementById("passphrase").value
+    });
+    const publicKey = await openpgp.readKey({ armoredKey: document.getElementById("publicKey2File").value });
+    const fileBytes = await readFileAsUint8Array(encryptFileHandle);
+    const encrypted = await openpgp.encrypt({
+      message: await openpgp.createMessage({ binary: fileBytes, filename: encryptFileHandle.name }),
+      encryptionKeys: publicKey, signingKeys: privateKey, format: 'armored'
+    });
+    downloadBlob(new Blob([encrypted], { type: 'text/plain' }), encryptFileHandle.name + '.asc');
+    showToast("文件已加密并下载");
+  } catch (e) { showToast(e.message, true); }
+  finally { const btn = document.getElementById('btnEncryptFile'); btn.disabled = false; btn.textContent = '加密并下载'; }
+}
+
+async function decryptFile() {
+  try {
+    if (!decryptFileHandle) { showToast("请先拖入一个文件", true); return; }
+    const btn = document.getElementById('btnDecryptFile'); btn.disabled = true; btn.textContent = '解密中...';
+    const publicKey2 = await openpgp.readKey({ armoredKey: document.getElementById("publicKey2").value });
+    const privateKey = await openpgp.decryptKey({
+      privateKey: await openpgp.readPrivateKey({ armoredKey: document.getElementById("decPrivateKeyFile").value }),
+      passphrase: document.getElementById("decPassphraseFile").value
+    });
+    const fileBytes = await readFileAsUint8Array(decryptFileHandle);
+    let armoredText;
+    if (decryptFileHandle.name.endsWith('.asc') || decryptFileHandle.name.endsWith('.pgp.txt'))
+      armoredText = new TextDecoder().decode(fileBytes);
+    let message;
+    if (armoredText && armoredText.includes('-----BEGIN PGP'))
+      message = await openpgp.readMessage({ armoredMessage: armoredText });
+    else
+      message = await openpgp.readMessage({ binaryMessage: fileBytes });
+    const { data: decrypted, signatures, filename } = await openpgp.decrypt({
+      message, verificationKeys: publicKey2, decryptionKeys: privateKey, format: 'binary'
+    });
+    const outName = filename || decryptFileHandle.name.replace(/\.(asc|pgp|gpg|pgp\.txt)$/i, '') || 'decrypted-file';
+    downloadBlob(new Blob([decrypted]), outName);
+    try { await signatures[0].verified; showToast("文件已解密 — 签名验证通过"); }
+    catch (e) { showToast("文件已解密 — 签名验证失败"); }
+  } catch (e) { showToast(e.message, true); }
+  finally { const btn = document.getElementById('btnDecryptFile'); btn.disabled = false; btn.textContent = '解密并下载'; }
+}
+
+/* ===== init ===== */
+
+document.addEventListener('DOMContentLoaded', () => {
+  initTabs();
+
+  document.getElementById("btnBuildPair").addEventListener("click", buildpair);
+  document.getElementById("btnPgpSignEncrypt").addEventListener("click", pgpencrypt);
+  document.getElementById("btnPgpDecryptVerifySign").addEventListener("click", pgpdecrypt);
+  document.getElementById("btnCopyPubKey").addEventListener("click", copyToClipboard);
+  document.getElementById("btnCopyPgpMsg").addEventListener("click", copyToClipboard);
+  document.getElementById("btnClearPubKey2").addEventListener("click", clearTextarea);
+  document.getElementById("btnClearPgpMsg2").addEventListener("click", clearTextarea);
+
+  setupDropZone('enc-drop-zone', 'enc-file-input', f => { encryptFileHandle = f; renderFileInfo('enc-file-info', f); });
+  document.getElementById('btnEncryptFile').addEventListener('click', encryptFile);
+
+  setupDropZone('dec-drop-zone', 'dec-file-input', f => { decryptFileHandle = f; renderFileInfo('dec-file-info', f); });
+  document.getElementById('btnDecryptFile').addEventListener('click', decryptFile);
+});
+
+(async () => {
+  const { privateKey, publicKey } = await openpgp.generateKey({
+    type: 'ecc', curve: 'curve25519',
+    userIDs: [{ name: document.getElementById("keyName").value || 'Jon Smith', email: document.getElementById("keyEmail").value || 'jon@example.com' }],
+    passphrase: 'password', format: 'armored'
+  });
+  document.getElementById('privateKey').value = privateKey;
+  document.getElementById('publicKey').value = publicKey;
+})();
+</script>
+</head>
+
+<body>
+
+<div class="header">
+  <h1><span class="icon">&#128274;</span> OpenPGP.js 加密工具</h1>
+  <p>加密、解密、签名与验证 &mdash; 全部在浏览器中完成</p>
+</div>
+
+<div class="tabs">
+  <ul class="tab-nav">
+    <li class="active" data-tab="panel-keys">&#128273; 密钥管理</li>
+    <li data-tab="panel-crypto">&#128272; 加密解密</li>
+    <li data-tab="panel-help">&#128214; 操作说明</li>
+  </ul>
+
+  <!-- ==================== 密钥管理 ==================== -->
+  <div class="tab-panel active" id="panel-keys">
+    <div class="card">
+      <div class="card-title"><div class="badge badge-key">&#128273;</div> 我的 PGP 密钥对</div>
+
+      <div class="inline-row">
+        <div class="field">
+          <label for="keyName">姓名</label>
+          <input id="keyName" type="text" value="Jon Smith" />
+        </div>
+        <div class="field">
+          <label for="keyEmail">单位</label>
+          <input id="keyEmail" type="text" value="jon@example.com" />
+        </div>
+        <div class="field">
+          <label for="passphrase">密码</label>
+          <input id="passphrase" type="text" value="password" />
+        </div>
+        <div style="padding-bottom:1px">
+          <button class="btn btn-primary" id="btnBuildPair">生成密钥对</button>
+        </div>
+      </div>
+
+      <div class="field">
+        <label for="privateKey">私钥</label>
+        <textarea id="privateKey" rows="6"></textarea>
+      </div>
+
+      <div class="field">
+        <label for="publicKey">公钥</label>
+        <textarea id="publicKey" rows="6"></textarea>
+      </div>
+
+      <div class="btn-row">
+        <button class="btn btn-ghost" id="btnCopyPubKey">复制公钥</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 加密解密 ==================== -->
+  <div class="tab-panel" id="panel-crypto">
+    <div class="two-col">
+
+      <!-- 左列：加密 -->
+      <div class="card">
+        <div class="card-title"><div class="badge badge-lock">&#128274;</div> 加密</div>
+
+        <div class="sub-tabs">
+          <button class="active" data-tab="enc-text">文本加密</button>
+          <button data-tab="enc-file">文件加密</button>
+        </div>
+
+        <!-- 文本加密 -->
+        <div class="sub-panel active" id="enc-text">
+          <div class="field">
+            <label>对方的公钥 <button class="btn btn-ghost" style="padding:2px 10px;font-size:.72rem;vertical-align:middle;margin-left:6px" id="btnClearPubKey2">清空</button></label>
+            <textarea id="publicKey2" rows="3" placeholder="-----BEGIN PGP PUBLIC KEY BLOCK-----&#10;..."></textarea>
+          </div>
+          <div class="field">
+            <label for="plaintext">明文</label>
+            <textarea id="plaintext" rows="4"></textarea>
+          </div>
+          <div class="btn-row">
+            <button class="btn btn-primary" id="btnPgpSignEncrypt">签名并加密</button>
+          </div>
+          <div class="field" style="margin-top:12px">
+            <label for="encrypttext">加密消息</label>
+            <textarea id="encrypttext" rows="4" readonly></textarea>
+          </div>
+          <div class="btn-row">
+            <button class="btn btn-ghost" id="btnCopyPgpMsg">复制 PGP 消息</button>
+          </div>
+        </div>
+
+        <!-- 文件加密 -->
+        <div class="sub-panel" id="enc-file">
+          <div class="field">
+            <label>对方的公钥</label>
+            <textarea id="publicKey2File" rows="3" placeholder="-----BEGIN PGP PUBLIC KEY BLOCK-----&#10;..."></textarea>
+          </div>
+          <div class="drop-zone" id="enc-drop-zone">
+            <input type="file" id="enc-file-input" />
+            <div class="drop-zone-icon">&#128228;</div>
+            <div class="drop-zone-text"><strong>将文件拖到此处</strong>，或点击选择</div>
+          </div>
+          <div id="enc-file-info"></div>
+          <div class="btn-row">
+            <button class="btn btn-primary" id="btnEncryptFile">加密并下载</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 右列：解密 -->
+      <div class="card">
+        <div class="card-title"><div class="badge badge-unlock">&#128275;</div> 解密</div>
+
+        <div class="sub-tabs sub-tabs-green">
+          <button class="active" data-tab="dec-text">文本解密</button>
+          <button data-tab="dec-file">文件解密</button>
+        </div>
+
+        <div class="notice">
+          <span class="notice-icon">&#9888;&#65039;</span>
+          注意：需要在左侧加密栏填写对方的公钥，否则解密时无法验证签名！
+        </div>
+
+        <!-- 文本解密 -->
+        <div class="sub-panel active" id="dec-text">
+          <div class="field">
+            <label for="decPrivateKey">私钥</label>
+            <textarea id="decPrivateKey" rows="3" placeholder="在此粘贴你的私钥..."></textarea>
+          </div>
+          <div class="field">
+            <label for="decPassphrase">密码</label>
+            <input id="decPassphrase" type="password" placeholder="私钥密码" />
+          </div>
+          <div class="field">
+            <label>PGP 消息 <button class="btn btn-ghost" style="padding:2px 10px;font-size:.72rem;vertical-align:middle;margin-left:6px" id="btnClearPgpMsg2">清空</button></label>
+            <textarea id="pgpmsg2" rows="3"></textarea>
+          </div>
+          <div class="btn-row">
+            <button class="btn btn-green" id="btnPgpDecryptVerifySign">解密并验证</button>
+          </div>
+          <div class="field" style="margin-top:12px">
+            <label for="decryptedtext">解密文本</label>
+            <textarea id="decryptedtext" rows="3" readonly></textarea>
+          </div>
+        </div>
+
+        <!-- 文件解密 -->
+        <div class="sub-panel" id="dec-file">
+          <div class="field">
+            <label for="decPrivateKeyFile">私钥</label>
+            <textarea id="decPrivateKeyFile" rows="3" placeholder="在此粘贴你的私钥..."></textarea>
+          </div>
+          <div class="field">
+            <label for="decPassphraseFile">密码</label>
+            <input id="decPassphraseFile" type="password" placeholder="私钥密码" />
+          </div>
+          <div class="drop-zone" id="dec-drop-zone">
+            <input type="file" id="dec-file-input" accept=".asc,.pgp,.gpg,.pgp.txt" />
+            <div class="drop-zone-icon">&#128229;</div>
+            <div class="drop-zone-text"><strong>将加密文件拖到此处</strong>，或点击选择</div>
+          </div>
+          <div id="dec-file-info"></div>
+          <div class="btn-row">
+            <button class="btn btn-green" id="btnDecryptFile">解密并下载</button>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ==================== 操作说明 ==================== -->
+  <div class="tab-panel" id="panel-help">
+    <div class="card">
+      <div class="card-title"><div class="badge" style="background:rgba(96,165,250,.15);color:#60a5fa">&#128214;</div> 操作说明</div>
+      <div class="help-list">
+        <div class="help-item">
+          <div class="help-num">1</div>
+          <div class="help-body">
+            <div class="help-title">生成密钥对</div>
+            <div class="help-desc">填写姓名和邮箱，设置密码短语，点击「生成密钥对」。请妥善保存私钥，并将公钥发送给需要与你通信的人。</div>
+          </div>
+        </div>
+        <div class="help-item">
+          <div class="help-num">2</div>
+          <div class="help-body">
+            <div class="help-title">加密</div>
+            <div class="help-desc">切换到「加密解密」选项卡，粘贴接收方的公钥，输入明文消息或拖入文件，点击「签名并加密」。将生成的密文发送给对方。</div>
+          </div>
+        </div>
+        <div class="help-item">
+          <div class="help-num">3</div>
+          <div class="help-body">
+            <div class="help-title">解密</div>
+            <div class="help-desc">粘贴自己的私钥和收到的密文（或拖入加密文件），输入密码短语，点击「解密并验证」。解密后的内容将显示在下方。</div>
+          </div>
+        </div>
+        <div class="help-item">
+          <div class="help-num">4</div>
+          <div class="help-body">
+            <div class="help-title">签名与验签</div>
+            <div class="help-desc">加密时自动使用你的私钥对消息进行签名。解密时系统会自动用对方的公钥验证签名真实性，验证结果将在页面底部提示。</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+</body>
+
+</html>
