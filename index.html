@@ -421,7 +421,7 @@ async function buildpair() {
   try {
     const { privateKey, publicKey } = await openpgp.generateKey({
       type: 'ecc', curve: 'curve25519',
-      userIDs: [{ name: document.getElementById("keyName").value || 'Jon Smith', email: document.getElementById("keyEmail").value || 'jon@example.com' }],
+      userIDs: [{ name: document.getElementById("keyName").value || 'Lazy Paddi', email: document.getElementById("keyEmail").value || 'Paddi@example.com' }],
       passphrase: document.getElementById("passphrase").value,
       format: 'armored'
     });
