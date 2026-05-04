@@ -565,7 +565,7 @@ document.addEventListener('DOMContentLoaded', () => {
 (async () => {
   const { privateKey, publicKey } = await openpgp.generateKey({
     type: 'ecc', curve: 'curve25519',
-    userIDs: [{ name: document.getElementById("keyName").value || 'Jon Smith', email: document.getElementById("keyEmail").value || 'jon@example.com' }],
+    userIDs: [{ name: document.getElementById("keyName").value || 'Lazy Paddi', email: document.getElementById("keyEmail").value || 'Paddi@example.com' }],
     passphrase: 'password', format: 'armored'
   });
   document.getElementById('privateKey').value = privateKey;
@@ -596,11 +596,11 @@ document.addEventListener('DOMContentLoaded', () => {
       <div class="inline-row">
         <div class="field">
           <label for="keyName">姓名</label>
-          <input id="keyName" type="text" value="Jon Smith" />
+          <input id="keyName" type="text" value="Lazy Paddi" />
         </div>
         <div class="field">
           <label for="keyEmail">邮箱</label>
-          <input id="keyEmail" type="text" value="jon@example.com" />
+          <input id="keyEmail" type="text" value="Paddi@example.com" />
         </div>
         <div class="field">
           <label for="passphrase">密码</label>
